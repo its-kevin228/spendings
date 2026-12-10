@@ -40,7 +40,7 @@ class FinanceRepository @Inject constructor(
             FinanceSnapshot(
                 today = today,
                 settings = settings,
-                currentCycle = SalaryCycle.containing(today),
+                currentCycle = SalaryCycle.containing(today, settings.payday),
                 expenses = expenses.map { it.toDomain() },
                 savings = savings.map { it.toDomain() },
             )
@@ -61,7 +61,7 @@ class FinanceRepository @Inject constructor(
             preferences.setTrackingSinceIfMissing(today)
             today
         }
-        for (cycle in SalaryCycle.cyclesBetween(origin, today)) {
+        for (cycle in SalaryCycle.cyclesBetween(origin, today, settings.payday)) {
             if (savingsDao.findReserved(cycle.id) == null) {
                 savingsDao.insert(
                     SavingsEntryEntity(
@@ -78,7 +78,7 @@ class FinanceRepository @Inject constructor(
 
     suspend fun addExpense(draft: ExpenseDraft): FinanceFailure? {
         validateExpense(draft)?.let { return it }
-        val cycle = SalaryCycle.containing(draft.date)
+        val cycle = cycleFor(draft.date)
         expenseDao.insert(
             ExpenseEntity(
                 amount = draft.amount,
@@ -100,7 +100,7 @@ class FinanceRepository @Inject constructor(
             category = draft.category.name,
             epochDay = draft.date.toEpochDay(),
             note = draft.note.trim().take(140),
-            cycleId = SalaryCycle.containing(draft.date).id,
+            cycleId = cycleFor(draft.date).id,
         )
         return null
     }
@@ -112,7 +112,7 @@ class FinanceRepository @Inject constructor(
     suspend fun addExtraSavings(amount: Long): FinanceFailure? {
         if (amount <= 0L || amount > MAX_MONEY) return FinanceFailure.InvalidAmount
         val today = LocalDate.now()
-        val cycle = SalaryCycle.containing(today)
+        val cycle = cycleFor(today)
         savingsDao.insert(
             SavingsEntryEntity(
                 amount = amount,
@@ -140,9 +140,14 @@ class FinanceRepository @Inject constructor(
         if (reserved < 0L || extra < 0L || reserved > MAX_MONEY || extra > MAX_MONEY) {
             return FinanceFailure.InvalidAmount
         }
-        val start = runCatching { LocalDate.parse(cycleId) }.getOrNull() ?: return FinanceFailure.InvalidAmount
-        val cycle = SalaryCycle.containing(start)
-        if (cycle.id != cycleId) return FinanceFailure.InvalidAmount
+        val payday = preferences.current().payday
+        val aligned = SalaryCycle.fromStoredId(cycleId, payday) ?: return FinanceFailure.InvalidAmount
+        val start = aligned.start
+        val matchesPayday = SalaryCycle.containing(start, payday).id == cycleId
+        val alreadyStored = savingsDao.findByCycleAndKind(cycleId, SavingsKind.RESERVED.name).isNotEmpty() ||
+            savingsDao.findByCycleAndKind(cycleId, SavingsKind.EXTRA.name).isNotEmpty()
+        if (!matchesPayday && !alreadyStored) return FinanceFailure.InvalidAmount
+        val cycle = aligned
         reservationMutex.withLock {
             val existing = savingsDao.findReserved(cycle.id)
             if (existing == null) {
@@ -172,16 +177,25 @@ class FinanceRepository @Inject constructor(
         salary: Long,
         minimum: Long,
         goal: Long,
+        payday: Int,
         language: String,
     ): FinanceFailure? {
         if (salary <= 0L || salary > MAX_MONEY) return FinanceFailure.SalaryNotPositive
         if (minimum < 0L) return FinanceFailure.SavingsNegative
         if (minimum > salary) return FinanceFailure.SavingsExceedSalary
         if (goal <= 0L || goal > MAX_MONEY) return FinanceFailure.GoalNotPositive
+        if (payday !in SalaryCycle.MIN_PAYDAY..SalaryCycle.MAX_PAYDAY) return FinanceFailure.InvalidPayday
         val previous = preferences.current()
-        preferences.update(salary, minimum, goal, language)
+        if (previous.payday != payday) {
+            reservationMutex.withLock {
+                realignCycles(previous.payday, payday)
+            }
+        }
+        preferences.update(salary, minimum, goal, payday, language)
         if (previous.minimumSavings != minimum) {
             applyMinimumToCurrentCycle(minimum)
+        } else if (previous.payday != payday) {
+            ensureReservations()
         }
         return null
     }
@@ -192,8 +206,57 @@ class FinanceRepository @Inject constructor(
         return null
     }
 
+    private suspend fun cycleFor(date: LocalDate): SalaryCycle {
+        return SalaryCycle.containing(date, preferences.current().payday)
+    }
+
+    /**
+     * Moves existing rows onto the new payday grid.
+     * The open cycle keeps its reserved amount, so changing the payday does not
+     * create a second minimum for the cycle that is already underway.
+     */
+    private suspend fun realignCycles(oldPayday: Int, newPayday: Int) {
+        val today = LocalDate.now()
+        val oldCurrent = SalaryCycle.containing(today, oldPayday)
+        val newCurrent = SalaryCycle.containing(today, newPayday)
+        val movedId = if (oldCurrent.id != newCurrent.id) {
+            val openReserved = savingsDao.findReserved(oldCurrent.id)
+            val alreadyThere = savingsDao.findReserved(newCurrent.id)
+            if (openReserved != null && alreadyThere == null) {
+                savingsDao.updatePlacement(openReserved.id, newCurrent.id, newCurrent.start.toEpochDay())
+                openReserved.id
+            } else {
+                null
+            }
+        } else {
+            null
+        }
+        expenseDao.listAll().forEach { entity ->
+            val date = LocalDate.ofEpochDay(entity.epochDay)
+            val cycleId = SalaryCycle.containing(date, newPayday).id
+            if (cycleId != entity.cycleId) expenseDao.updateCycleId(entity.id, cycleId)
+        }
+        savingsDao.listAll().forEach { entity ->
+            if (entity.id == movedId) return@forEach
+            val date = LocalDate.ofEpochDay(entity.epochDay)
+            val cycleId = SalaryCycle.containing(date, newPayday).id
+            if (cycleId != entity.cycleId) {
+                savingsDao.updatePlacement(entity.id, cycleId, entity.epochDay)
+            }
+        }
+        savingsDao.listAll()
+            .filter { it.kind == SavingsKind.RESERVED.name }
+            .groupBy { it.cycleId }
+            .values
+            .forEach { rows ->
+                if (rows.size <= 1) return@forEach
+                val keep = rows.maxWith(compareBy({ it.amount }, { it.id }))
+                rows.filter { it.id != keep.id }.forEach { savingsDao.deleteById(it.id) }
+            }
+    }
+
     private suspend fun applyMinimumToCurrentCycle(minimum: Long) {
-        val cycle = SalaryCycle.containing(LocalDate.now())
+        val cycle = cycleFor(LocalDate.now())
         if (minimum <= 0L) {
             savingsDao.findReserved(cycle.id)?.let { savingsDao.deleteById(it.id) }
             return

@@ -37,6 +37,20 @@ class ReminderPlanTest {
     }
 
     @Test
+    fun paydayOnTheFirstRemindsOnThePenultimateDay() {
+        val plan = planNextReminder(at(2026, 12, 10, 5, 0), payday = 1)
+        assertEquals(ReminderKind.CYCLE_ENDING, plan.kind)
+        assertEquals(at(2026, 12, 30, 9, 0), plan.at)
+    }
+
+    @Test
+    fun paydayThirtyOneInFebruaryUsesTheRealLastDay() {
+        val plan = planNextReminder(at(2026, 2, 10, 8, 0), payday = 31)
+        assertEquals(ReminderKind.CYCLE_ENDING, plan.kind)
+        assertEquals(at(2026, 2, 26, 9, 0), plan.at)
+    }
+
+    @Test
     fun afterPaydayTheNextReminderIsTheFollowingThirteenth() {
         val plan = planNextReminder(at(2026, 12, 15, 9, 0))
         assertEquals(ReminderKind.CYCLE_ENDING, plan.kind)

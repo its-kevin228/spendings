@@ -40,8 +40,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -82,6 +85,7 @@ import com.spendings.ui.theme.Manrope
 import com.spendings.ui.theme.SpendingsColors
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import java.time.LocalDate
 import kotlinx.coroutines.launch
 
 private object Routes {
@@ -89,11 +93,12 @@ private object Routes {
     const val Spending = "spending"
     const val Savings = "savings"
     const val Statistics = "statistics"
-    const val AddExpense = "add-expense"
+    const val AddExpense = "add-expense?day={day}"
     const val EditExpense = "edit-expense/{id}"
     const val Settings = "settings"
     const val ChangePin = "change-pin"
 
+    fun addExpense(day: Long) = "add-expense?day=$day"
     fun editExpense(id: Long) = "edit-expense/$id"
 }
 
@@ -132,6 +137,7 @@ private fun UnlockedSpendings(viewModel: FinanceViewModel = hiltViewModel()) {
     val showBar = route == null || route in tabRoutes
     val snapshot = (state as? FinanceUiState.Ready)?.snapshot
     val failed = state is FinanceUiState.Error
+    var expenseDay by rememberSaveable { mutableLongStateOf(LocalDate.now().toEpochDay()) }
 
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
@@ -194,7 +200,14 @@ private fun UnlockedSpendings(viewModel: FinanceViewModel = hiltViewModel()) {
         floatingActionButton = {
             if (showBar && !failed) {
                 FloatingActionButton(
-                    onClick = { navController.navigate(Routes.AddExpense) },
+                    onClick = {
+                        val day = if (route == Routes.Spending) {
+                            expenseDay
+                        } else {
+                            LocalDate.now().toEpochDay()
+                        }
+                        navController.navigate(Routes.addExpense(day))
+                    },
                     containerColor = SpendingsColors.Emerald,
                     contentColor = SpendingsColors.OnEmerald,
                     shape = CircleShape,
@@ -276,9 +289,10 @@ private fun UnlockedSpendings(viewModel: FinanceViewModel = hiltViewModel()) {
                             snapshot = snapshot,
                             onBack = { navController.popBackStack() },
                             onMenu = { navController.navigate(Routes.Settings) },
-                            onAdd = { navController.navigate(Routes.AddExpense) },
+                            onAdd = { day -> navController.navigate(Routes.addExpense(day.toEpochDay())) },
                             onEdit = { id -> navController.navigate(Routes.editExpense(id)) },
                             onDelete = viewModel::deleteExpense,
+                            onSelectedDay = { expenseDay = it },
                         )
                     }
                     composable(Routes.Savings) {
@@ -297,10 +311,19 @@ private fun UnlockedSpendings(viewModel: FinanceViewModel = hiltViewModel()) {
                             onMenu = { navController.navigate(Routes.Settings) },
                         )
                     }
-                    composable(Routes.AddExpense) {
+                    composable(
+                        route = Routes.AddExpense,
+                        arguments = listOf(
+                            navArgument("day") {
+                                type = NavType.LongType
+                                defaultValue = -1L
+                            },
+                        ),
+                    ) { entry ->
                         AddExpenseScreen(
                             balance = snapshot?.balance ?: 0L,
                             saving = saving,
+                            presetEpochDay = entry.arguments?.getLong("day") ?: -1L,
                             onBack = { navController.popBackStack() },
                             onSave = viewModel::addExpense,
                         )
@@ -316,7 +339,7 @@ private fun UnlockedSpendings(viewModel: FinanceViewModel = hiltViewModel()) {
                             expense == null -> LaunchedEffect(id) { navController.popBackStack() }
                             else -> {
                                 val adjusted = snapshot.balance +
-                                    if (expense.cycleId == snapshot.currentCycle.id) expense.amount else 0L
+                                    if (snapshot.currentCycle.includes(expense.date)) expense.amount else 0L
                                 AddExpenseScreen(
                                     balance = adjusted,
                                     saving = saving,

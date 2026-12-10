@@ -29,6 +29,12 @@ interface ExpenseDao {
 
     @Query("DELETE FROM expenses WHERE id = :id")
     suspend fun deleteById(id: Long)
+
+    @Query("SELECT * FROM expenses")
+    suspend fun listAll(): List<ExpenseEntity>
+
+    @Query("UPDATE expenses SET cycleId = :cycleId WHERE id = :id")
+    suspend fun updateCycleId(id: Long, cycleId: String)
 }
 
 @Dao
@@ -55,4 +61,10 @@ interface SavingsDao {
 
     @Query("DELETE FROM savings_entries WHERE id = :id")
     suspend fun deleteById(id: Long)
+
+    @Query("SELECT * FROM savings_entries")
+    suspend fun listAll(): List<SavingsEntryEntity>
+
+    @Query("UPDATE savings_entries SET cycleId = :cycleId, epochDay = :epochDay WHERE id = :id")
+    suspend fun updatePlacement(id: Long, cycleId: String, epochDay: Long)
 }

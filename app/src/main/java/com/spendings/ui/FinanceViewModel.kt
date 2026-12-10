@@ -1,5 +1,6 @@
 package com.spendings.ui
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.spendings.data.repository.FinanceRepository
@@ -7,7 +8,9 @@ import com.spendings.domain.finance.FinanceSnapshot
 import com.spendings.domain.model.Completion
 import com.spendings.domain.model.ExpenseDraft
 import com.spendings.domain.model.FinanceFailure
+import com.spendings.worker.ReminderScheduler
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
@@ -40,6 +43,7 @@ sealed interface FinanceEvent {
 @HiltViewModel
 class FinanceViewModel @Inject constructor(
     private val repository: FinanceRepository,
+    @ApplicationContext private val context: Context,
 ) : ViewModel() {
     private val retry = MutableStateFlow(0)
     private val eventsChannel = Channel<FinanceEvent>(Channel.BUFFERED)
@@ -119,10 +123,11 @@ class FinanceViewModel @Inject constructor(
         }
     }
 
-    fun saveSettings(salary: Long, minimum: Long, goal: Long, language: String) {
+    fun saveSettings(salary: Long, minimum: Long, goal: Long, payday: Int, language: String) {
         launchWrite {
-            val failure = repository.updateSettings(salary, minimum, goal, language)
+            val failure = repository.updateSettings(salary, minimum, goal, payday, language)
             if (failure == null) {
+                ReminderScheduler.schedule(context, payday)
                 eventsChannel.send(FinanceEvent.Completed(Completion.Settings))
             } else {
                 eventsChannel.send(FinanceEvent.Failed(failure))

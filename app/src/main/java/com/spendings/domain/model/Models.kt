@@ -40,6 +40,7 @@ data class UserSettings(
     val monthlySalary: Long = DEFAULT_SALARY,
     val minimumSavings: Long = DEFAULT_MINIMUM_SAVINGS,
     val savingsGoal: Long = DEFAULT_SAVINGS_GOAL,
+    val payday: Int = 15,
     val language: String = "system",
     val trackingSince: LocalDate? = null,
 )
@@ -75,6 +76,7 @@ sealed interface FinanceFailure {
     data object SavingsNegative : FinanceFailure
     data object SavingsExceedSalary : FinanceFailure
     data object GoalNotPositive : FinanceFailure
+    data object InvalidPayday : FinanceFailure
 }
 
 enum class Completion {

@@ -18,9 +18,9 @@ class SpendingsApp : Application() {
     override fun onCreate() {
         super.onCreate()
         // Locale must be applied before the first activity draws. The read is a single local file.
-        val language = runBlocking { preferences.current().language }
-        LocaleApplicator.apply(language)
-        ReminderScheduler.schedule(this)
+        val settings = runBlocking { preferences.current() }
+        LocaleApplicator.apply(settings.language)
+        ReminderScheduler.schedule(this, settings.payday)
         registerActivityLifecycleCallbacks(BackgroundLock { pinSession.lock() })
     }
 }

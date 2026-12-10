@@ -55,6 +55,53 @@ class SalaryCycleTest {
     }
 
     @Test
+    fun paydayOnTheFirstMakesTheCycleACalendarMonth() {
+        val cycle = SalaryCycle.containing(LocalDate.of(2026, 12, 10), payday = 1)
+        assertEquals(LocalDate.of(2026, 12, 1), cycle.start)
+        assertEquals(LocalDate.of(2026, 12, 31), cycle.endInclusive)
+        assertEquals(LocalDate.of(2027, 1, 1), cycle.shift(1, 1).start)
+    }
+
+    @Test
+    fun theTenthOpensTheCycleAndTheNinthClosesThePreviousOne() {
+        val opening = SalaryCycle.containing(LocalDate.of(2026, 12, 10), payday = 10)
+        assertEquals(LocalDate.of(2026, 12, 10), opening.start)
+        assertEquals(LocalDate.of(2027, 1, 9), opening.endInclusive)
+
+        val closing = SalaryCycle.containing(LocalDate.of(2026, 12, 9), payday = 10)
+        assertEquals(LocalDate.of(2026, 11, 10), closing.start)
+        assertEquals(LocalDate.of(2026, 12, 9), closing.endInclusive)
+    }
+
+    @Test
+    fun paydayThirtyOneUsesTheLastDayOfAShortMonth() {
+        val february = SalaryCycle.containing(LocalDate.of(2026, 2, 10), payday = 31)
+        assertEquals(LocalDate.of(2026, 1, 31), february.start)
+        assertEquals(LocalDate.of(2026, 2, 27), february.endInclusive)
+
+        val after = SalaryCycle.containing(LocalDate.of(2026, 2, 28), payday = 31)
+        assertEquals(LocalDate.of(2026, 2, 28), after.start)
+        assertEquals(LocalDate.of(2026, 3, 30), after.endInclusive)
+
+        val leap = SalaryCycle.containing(LocalDate.of(2028, 2, 29), payday = 31)
+        assertEquals(LocalDate.of(2028, 2, 29), leap.start)
+        assertEquals(LocalDate.of(2028, 3, 30), leap.endInclusive)
+    }
+
+    @Test
+    fun recentCyclesKeepAShortFebruaryOnPaydayThirtyOne() {
+        val cycles = SalaryCycle.recent(LocalDate.of(2026, 3, 31), 3, payday = 31)
+        assertEquals(
+            listOf(
+                LocalDate.of(2026, 1, 31),
+                LocalDate.of(2026, 2, 28),
+                LocalDate.of(2026, 3, 31),
+            ),
+            cycles.map { it.start },
+        )
+    }
+
+    @Test
     fun recentCyclesEndOnTheCurrentCycle() {
         val cycles = SalaryCycle.recent(LocalDate.of(2026, 12, 10), 6)
         assertEquals(6, cycles.size)

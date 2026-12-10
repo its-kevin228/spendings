@@ -52,7 +52,7 @@ data class FinanceSnapshot(
     val savings: List<SavingsEntry>,
 ) {
     val currentExpenses: List<Expense> =
-        expenses.filter { it.cycleId == currentCycle.id }
+        expenses.filter { currentCycle.includes(it.date) }
 
     val spent: Long = currentExpenses.sumOf { it.amount }
 
@@ -82,9 +82,9 @@ data class FinanceSnapshot(
     val dailyAverage: Long = spent / daysElapsed(currentCycle, today)
 
     fun cycleSeries(kind: SeriesKind, count: Int = 6): List<Pair<SalaryCycle, Long>> {
-        return SalaryCycle.recent(today, count).map { cycle ->
+        return SalaryCycle.recent(today, count, settings.payday).map { cycle ->
             val amount = when (kind) {
-                SeriesKind.EXPENSES -> expenses.filter { it.cycleId == cycle.id }.sumOf { it.amount }
+                SeriesKind.EXPENSES -> expenses.filter { cycle.includes(it.date) }.sumOf { it.amount }
                 SeriesKind.SAVINGS -> savings.filter { it.cycleId == cycle.id }.sumOf { it.amount }
             }
             cycle to amount
@@ -102,9 +102,10 @@ data class FinanceSnapshot(
     fun savingsByCycle(): List<CycleSavings> {
         return savings
             .groupBy { it.cycleId }
-            .map { (cycleId, entries) ->
+            .mapNotNull { (cycleId, entries) ->
+                val cycle = SalaryCycle.fromStoredId(cycleId, settings.payday) ?: return@mapNotNull null
                 CycleSavings(
-                    cycle = SalaryCycle.containing(java.time.LocalDate.parse(cycleId)),
+                    cycle = cycle,
                     reserved = entries.filter { it.kind == SavingsKind.RESERVED }.sumOf { it.amount },
                     extra = entries.filter { it.kind == SavingsKind.EXTRA }.sumOf { it.amount },
                     extraIds = entries.filter { it.kind == SavingsKind.EXTRA }.map { it.id },

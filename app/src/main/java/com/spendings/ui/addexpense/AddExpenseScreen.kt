@@ -85,12 +85,19 @@ fun AddExpenseScreen(
     onBack: () -> Unit,
     onSave: (ExpenseDraft) -> Unit,
     initial: Expense? = null,
+    presetEpochDay: Long = -1L,
     modifier: Modifier = Modifier,
 ) {
     var digits by rememberSaveable { mutableStateOf(initial?.amount?.toString().orEmpty()) }
     var categoryName by rememberSaveable { mutableStateOf(initial?.category?.name) }
     var note by rememberSaveable { mutableStateOf(initial?.note.orEmpty()) }
-    var epochDay by rememberSaveable { mutableLongStateOf(initial?.date?.toEpochDay() ?: LocalDate.now().toEpochDay()) }
+    var epochDay by rememberSaveable {
+        mutableLongStateOf(
+            initial?.date?.toEpochDay()
+                ?: presetEpochDay.takeIf { it >= 0L }
+                ?: LocalDate.now().toEpochDay(),
+        )
+    }
     var showDate by rememberSaveable { mutableStateOf(false) }
     val category = categoryName?.let { runCatching { ExpenseCategory.valueOf(it) }.getOrNull() }
     val amount = digitsToAmount(digits)

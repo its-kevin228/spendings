@@ -9,6 +9,7 @@ import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.spendings.R
 import com.spendings.domain.cycle.ReminderKind
+import com.spendings.domain.cycle.SalaryCycle
 
 class CycleReminderWorker(
     context: Context,
@@ -16,12 +17,14 @@ class CycleReminderWorker(
 ) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         show(applicationContext, inputData.getString(KEY_KIND))
-        ReminderScheduler.schedule(applicationContext)
+        val payday = inputData.getInt(KEY_PAYDAY, SalaryCycle.DEFAULT_PAYDAY)
+        ReminderScheduler.schedule(applicationContext, payday)
         return Result.success()
     }
 
     companion object {
         const val KEY_KIND = "kind"
+        const val KEY_PAYDAY = "payday"
         private const val CHANNEL_ID = "cycle_reminders"
 
         fun show(context: Context, kindName: String?) {

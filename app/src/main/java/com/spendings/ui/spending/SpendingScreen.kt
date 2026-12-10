@@ -23,6 +23,12 @@ import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -56,28 +62,44 @@ import com.spendings.util.formatDayMonth
 import com.spendings.util.formatExpenseDate
 import com.spendings.util.formatFcfa
 import com.spendings.util.formatMonthShort
+import java.time.LocalDate
+import java.time.YearMonth
 
 @Composable
 fun SpendingScreen(
     snapshot: FinanceSnapshot?,
     onBack: () -> Unit,
     onMenu: () -> Unit,
-    onAdd: () -> Unit,
+    onAdd: (LocalDate) -> Unit,
     onEdit: (Long) -> Unit,
     onDelete: (Long) -> Unit,
+    onSelectedDay: (Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    var monthId by rememberSaveable { mutableStateOf(YearMonth.now().toString()) }
+    var selectedEpoch by rememberSaveable { mutableLongStateOf(LocalDate.now().toEpochDay()) }
+    LaunchedEffect(selectedEpoch) { onSelectedDay(selectedEpoch) }
     if (snapshot == null) {
         LoadingPane(modifier)
         return
     }
+    val today = snapshot.today
     val locale = currentLocale()
+    val selected = LocalDate.ofEpochDay(selectedEpoch).let { day ->
+        if (day.isAfter(today)) today else day
+    }
+    val month = runCatching { YearMonth.parse(monthId) }.getOrDefault(YearMonth.from(today))
+        .let { shown -> if (shown.isAfter(YearMonth.from(today))) YearMonth.from(today) else shown }
+    val dayExpenses = snapshot.expenses
+        .filter { it.date == selected }
+        .sortedByDescending { it.id }
     val points = snapshot.cycleSeries(SeriesKind.EXPENSES).map { (cycle, amount) ->
         ChartPoint(formatMonthShort(cycle.start, locale), amount)
     }
-    val expenses = snapshot.expenses.sortedWith(
-        compareByDescending<Expense> { it.date }.thenByDescending { it.id },
-    )
+    val totals = snapshot.expenses
+        .filter { YearMonth.from(it.date) == month }
+        .groupBy { it.date }
+        .mapValues { (_, items) -> items.sumOf { it.amount } }
     Column(
         modifier
             .fillMaxSize()
@@ -94,11 +116,70 @@ fun SpendingScreen(
             menuIcon = Icons.Outlined.MoreVert,
             menuDescription = stringResource(R.string.menu_cd),
         )
-        Spacer(Modifier.height(12.dp))
-        SpendingCurve(
-            points = points,
-            description = stringResource(R.string.chart_expenses_cd),
+        Spacer(Modifier.height(8.dp))
+        QuietCard {
+            MonthCalendar(
+                month = month,
+                selected = selected,
+                today = today,
+                totals = totals,
+                locale = locale,
+                onMonth = { next ->
+                    monthId = next.toString()
+                    val inMonth = YearMonth.from(selected) == next
+                    val nextDay = when {
+                        inMonth -> selected
+                        next == YearMonth.from(today) -> today
+                        else -> next.atEndOfMonth()
+                    }
+                    selectedEpoch = nextDay.toEpochDay()
+                },
+                onSelect = { selectedEpoch = it.toEpochDay() },
+            )
+        }
+        Spacer(Modifier.height(16.dp))
+        SectionLabel(formatExpenseDate(selected, locale))
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = stringResource(R.string.day_spent, formatFcfa(dayExpenses.sumOf { it.amount })),
+            color = SpendingsColors.TextSecondary,
+            fontFamily = Manrope,
+            fontSize = 13.sp,
         )
+        Spacer(Modifier.height(12.dp))
+        if (dayExpenses.isEmpty()) {
+            QuietCard {
+                Text(
+                    text = stringResource(R.string.no_expenses_day),
+                    color = SpendingsColors.TextPrimary,
+                    fontFamily = Manrope,
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 15.sp,
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = stringResource(R.string.no_expenses_day_hint),
+                    color = SpendingsColors.TextSecondary,
+                    fontFamily = Manrope,
+                    fontSize = 13.sp,
+                )
+                Spacer(Modifier.height(16.dp))
+                PrimaryButton(
+                    text = stringResource(R.string.add_expense_action),
+                    onClick = { onAdd(selected) },
+                )
+            }
+        } else {
+            PrimaryButton(
+                text = stringResource(R.string.add_expense_action),
+                onClick = { onAdd(selected) },
+            )
+            Spacer(Modifier.height(12.dp))
+            dayExpenses.forEachIndexed { index, expense ->
+                if (index > 0) Spacer(Modifier.height(8.dp))
+                ExpenseRow(expense, locale, onEdit, onDelete)
+            }
+        }
         Spacer(Modifier.height(18.dp))
         QuietCard {
             Text(
@@ -131,34 +212,11 @@ fun SpendingScreen(
             Spacer(Modifier.height(14.dp))
             ProgressTrack(usedFraction(snapshot.budget, snapshot.balance))
         }
-        Spacer(Modifier.height(22.dp))
-        SectionLabel(stringResource(R.string.history))
-        Spacer(Modifier.height(12.dp))
-        if (expenses.isEmpty()) {
-            QuietCard {
-                Text(
-                    text = stringResource(R.string.empty_expenses),
-                    color = SpendingsColors.TextPrimary,
-                    fontFamily = Manrope,
-                    fontWeight = FontWeight.Medium,
-                    fontSize = 15.sp,
-                )
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    text = stringResource(R.string.empty_expenses_hint),
-                    color = SpendingsColors.TextSecondary,
-                    fontFamily = Manrope,
-                    fontSize = 13.sp,
-                )
-                Spacer(Modifier.height(16.dp))
-                PrimaryButton(text = stringResource(R.string.add_expense_action), onClick = onAdd)
-            }
-        } else {
-            expenses.forEachIndexed { index, expense ->
-                if (index > 0) Spacer(Modifier.height(8.dp))
-                ExpenseRow(expense, locale, onEdit, onDelete)
-            }
-        }
+        Spacer(Modifier.height(18.dp))
+        SpendingCurve(
+            points = points,
+            description = stringResource(R.string.chart_expenses_cd),
+        )
     }
 }
 

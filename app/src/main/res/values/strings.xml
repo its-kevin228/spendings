@@ -67,7 +67,7 @@
     <string name="notification_channel">Rappels du cycle</string>
     <string name="notification_channel_desc">Rappel avant la fin du cycle et le jour de paie.</string>
     <string name="reminder_cycle_end_title">Fin de cycle</string>
-    <string name="reminder_cycle_end_body">Votre cycle se termine bientôt. Vérifiez votre solde avant le 15.</string>
+    <string name="reminder_cycle_end_body">Votre cycle se termine bientôt. Vérifiez votre solde.</string>
     <string name="reminder_payday_title">Nouveau cycle</string>
     <string name="reminder_payday_body">Votre épargne minimale est réservée. Le budget de dépenses est disponible.</string>
     <string name="delete_cd">Supprimer</string>
@@ -85,7 +85,17 @@
     <string name="daily_average_hint">Sur le cycle en cours</string>
     <string name="close_cd">Fermer</string>
     <string name="select_category">Choisissez une catégorie.</string>
-    <string name="payday_rule">Versement chaque 15. Le cycle va du 15 au 14.</string>
+    <string name="payday_label">Jour de paie</string>
+    <string name="payday_decrease">Jour précédent</string>
+    <string name="payday_increase">Jour suivant</string>
+    <string name="payday_rule">Le cycle commence ce jour-là et finit la veille du versement suivant. Si le mois est plus court, le salaire est versé le dernier jour.</string>
+    <string name="invalid_payday">Choisissez un jour entre 1 et 31.</string>
+    <string name="previous_month">Mois précédent</string>
+    <string name="next_month">Mois suivant</string>
+    <string name="month_total">%1$s ce mois</string>
+    <string name="day_spent">%1$s ce jour</string>
+    <string name="no_expenses_day">Aucune dépense ce jour.</string>
+    <string name="no_expenses_day_hint">Notez ce que vous avez dépensé.</string>
     <string name="currency_code">FCFA</string>
     <string name="chart_expenses_cd">Courbe des dépenses des six derniers cycles</string>
     <string name="chart_months_cd">Dépenses des six derniers cycles</string>

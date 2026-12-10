@@ -67,7 +67,7 @@
     <string name="notification_channel">Cycle reminders</string>
     <string name="notification_channel_desc">A reminder before the cycle ends and on payday.</string>
     <string name="reminder_cycle_end_title">Cycle ending</string>
-    <string name="reminder_cycle_end_body">Your cycle ends soon. Check your balance before the 15th.</string>
+    <string name="reminder_cycle_end_body">Your cycle ends soon. Check your balance.</string>
     <string name="reminder_payday_title">New cycle</string>
     <string name="reminder_payday_body">Your minimum savings are set aside. Your spending budget is available.</string>
     <string name="delete_cd">Delete</string>
@@ -85,7 +85,17 @@
     <string name="daily_average_hint">Current cycle</string>
     <string name="close_cd">Close</string>
     <string name="select_category">Choose a category.</string>
-    <string name="payday_rule">Paid on the 15th. The cycle runs from the 15th to the 14th.</string>
+    <string name="payday_label">Payday</string>
+    <string name="payday_decrease">Previous day</string>
+    <string name="payday_increase">Next day</string>
+    <string name="payday_rule">The cycle starts on this day and ends the day before the next payday. A shorter month pays on its last day.</string>
+    <string name="invalid_payday">Choose a day from 1 to 31.</string>
+    <string name="previous_month">Previous month</string>
+    <string name="next_month">Next month</string>
+    <string name="month_total">%1$s this month</string>
+    <string name="day_spent">%1$s on this day</string>
+    <string name="no_expenses_day">Nothing spent on this day.</string>
+    <string name="no_expenses_day_hint">Record what you spent.</string>
     <string name="currency_code">FCFA</string>
     <string name="chart_expenses_cd">Spending curve for the last six cycles</string>
     <string name="chart_months_cd">Expenses for the last six cycles</string>

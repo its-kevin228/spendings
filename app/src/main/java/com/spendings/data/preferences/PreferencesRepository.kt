@@ -6,9 +6,11 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStoreFile
+import com.spendings.domain.cycle.SalaryCycle
 import com.spendings.domain.model.DEFAULT_MINIMUM_SAVINGS
 import com.spendings.domain.model.DEFAULT_SALARY
 import com.spendings.domain.model.DEFAULT_SAVINGS_GOAL
@@ -34,11 +36,12 @@ class PreferencesRepository @Inject constructor(
 
     suspend fun current(): UserSettings = settings.first()
 
-    suspend fun update(salary: Long, minimum: Long, goal: Long, language: String) {
+    suspend fun update(salary: Long, minimum: Long, goal: Long, payday: Int, language: String) {
         store.edit { prefs ->
             prefs[KEY_SALARY] = salary
             prefs[KEY_MINIMUM] = minimum
             prefs[KEY_GOAL] = goal
+            prefs[KEY_PAYDAY] = payday
             prefs[KEY_LANGUAGE] = language
         }
     }
@@ -56,6 +59,7 @@ class PreferencesRepository @Inject constructor(
             monthlySalary = this[KEY_SALARY] ?: DEFAULT_SALARY,
             minimumSavings = this[KEY_MINIMUM] ?: DEFAULT_MINIMUM_SAVINGS,
             savingsGoal = this[KEY_GOAL] ?: DEFAULT_SAVINGS_GOAL,
+            payday = this[KEY_PAYDAY] ?: SalaryCycle.DEFAULT_PAYDAY,
             language = this[KEY_LANGUAGE] ?: "system",
             trackingSince = this[KEY_TRACKING]?.let(LocalDate::ofEpochDay),
         )
@@ -65,6 +69,7 @@ class PreferencesRepository @Inject constructor(
         val KEY_SALARY = longPreferencesKey("monthly_salary")
         val KEY_MINIMUM = longPreferencesKey("minimum_savings")
         val KEY_GOAL = longPreferencesKey("savings_goal")
+        val KEY_PAYDAY = intPreferencesKey("payday")
         val KEY_LANGUAGE = stringPreferencesKey("language")
         val KEY_TRACKING = longPreferencesKey("tracking_since")
     }

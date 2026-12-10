@@ -89,6 +89,14 @@ class FinanceMathTest {
     }
 
     @Test
+    fun anExpenseCountsFromItsDateWhenTheStoredCycleIsStale() {
+        val stale = expense(2_000, LocalDate.of(2026, 12, 2)).copy(cycleId = "1999-01-01")
+        val snapshot = snapshot(expenses = listOf(stale), savings = listOf(reserved(60_000)))
+        assertEquals(2_000L, snapshot.spent)
+        assertEquals(88_000L, snapshot.balance)
+    }
+
+    @Test
     fun seriesKeepsTheCurrentCycleLast() {
         val older = SalaryCycle.containing(LocalDate.of(2026, 10, 20))
         val snapshot = snapshot(
