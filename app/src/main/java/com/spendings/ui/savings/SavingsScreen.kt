@@ -73,6 +73,7 @@ fun SavingsScreen(
     onAdd: (Long) -> Unit,
     onDeleteExtra: (Long) -> Unit,
     onSaveAmounts: (cycleId: String, reserved: Long, extra: Long) -> Unit,
+    onPayday: () -> Unit,
     saving: Boolean,
     modifier: Modifier = Modifier,
 ) {
@@ -102,7 +103,14 @@ fun SavingsScreen(
             menuDescription = stringResource(R.string.menu_cd),
         )
         Spacer(Modifier.height(8.dp))
-        MoneyText(text = formatFcfa(snapshot.totalSavings), size = 40.sp)
+        Text(
+            text = stringResource(R.string.saved_money),
+            color = SpendingsColors.TextSecondary,
+            fontFamily = Manrope,
+            fontSize = 13.sp,
+        )
+        Spacer(Modifier.height(6.dp))
+        MoneyText(text = formatFcfa(snapshot.totalSavings), size = 40.sp, color = SpendingsColors.Emerald)
         Spacer(Modifier.height(6.dp))
         Text(
             text = if (snapshot.totalSavings >= snapshot.settings.savingsGoal) {
@@ -152,6 +160,28 @@ fun SavingsScreen(
             )
         }
         Spacer(Modifier.height(14.dp))
+        if (!snapshot.paydayReceived) {
+            val salary = snapshot.settings.monthlySalary
+            val contribution = snapshot.settings.minimumSavings.coerceAtMost(salary)
+            PrimaryButton(
+                text = stringResource(R.string.payday_action),
+                enabled = !saving,
+                onClick = onPayday,
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = stringResource(
+                    R.string.payday_credit_hint,
+                    formatFcfa(salary),
+                    formatFcfa(contribution),
+                    formatFcfa(salary - contribution),
+                ),
+                color = SpendingsColors.TextSecondary,
+                fontFamily = Manrope,
+                fontSize = 12.sp,
+            )
+            Spacer(Modifier.height(14.dp))
+        }
         PrimaryButton(
             text = stringResource(R.string.add_to_savings),
             onClick = { sheetOpen = true },

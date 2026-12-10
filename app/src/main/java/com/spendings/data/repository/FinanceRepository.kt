@@ -51,29 +51,42 @@ class FinanceRepository @Inject constructor(
         clock.value = LocalDate.now()
     }
 
+    /**
+     * Records the two cycles before the current one, once.
+     * The current salary is credited only when the user presses payday.
+     */
     suspend fun ensureReservations(today: LocalDate = LocalDate.now()) = reservationMutex.withLock {
         val settings = preferences.current()
-        if (settings.minimumSavings <= 0L) return@withLock
-        val stored = settings.trackingSince
-        val origin = if (stored != null) {
-            stored
-        } else {
+        val current = SalaryCycle.containing(today, settings.payday)
+        if (!preferences.isOpeningSeeded()) {
             preferences.setTrackingSinceIfMissing(today)
-            today
-        }
-        for (cycle in SalaryCycle.cyclesBetween(origin, today, settings.payday)) {
-            if (savingsDao.findReserved(cycle.id) == null) {
-                savingsDao.insert(
-                    SavingsEntryEntity(
-                        amount = settings.minimumSavings,
-                        epochDay = cycle.start.toEpochDay(),
-                        cycleId = cycle.id,
-                        kind = SavingsKind.RESERVED.name,
-                        createdAt = System.currentTimeMillis(),
-                    ),
-                )
+            if (settings.minimumSavings > 0L) {
+                listOf(1, 2).forEach { monthsBack ->
+                    val cycle = current.shift(-monthsBack, settings.payday)
+                    if (savingsDao.findReserved(cycle.id) == null) {
+                        savingsDao.insert(reservedEntry(cycle, settings.minimumSavings))
+                    }
+                }
             }
+            preferences.setOpeningSeeded()
         }
+        clearAutomaticCurrentReservation(current)
+    }
+
+    private suspend fun clearAutomaticCurrentReservation(current: SalaryCycle) {
+        if (preferences.isPaydayManual()) return
+        savingsDao.findReserved(current.id)?.let { savingsDao.deleteById(it.id) }
+        preferences.setPaydayManual()
+    }
+
+    suspend fun receivePayday(today: LocalDate = LocalDate.now()): FinanceFailure? = reservationMutex.withLock {
+        val settings = preferences.current()
+        if (settings.minimumSavings < 0L) return@withLock FinanceFailure.SavingsNegative
+        if (settings.minimumSavings > settings.monthlySalary) return@withLock FinanceFailure.SavingsExceedSalary
+        val cycle = SalaryCycle.containing(today, settings.payday)
+        if (savingsDao.findReserved(cycle.id) != null) return@withLock FinanceFailure.PaydayAlreadyReceived
+        savingsDao.insert(reservedEntry(cycle, settings.minimumSavings))
+        null
     }
 
     suspend fun addExpense(draft: ExpenseDraft): FinanceFailure? {
@@ -257,13 +270,12 @@ class FinanceRepository @Inject constructor(
 
     private suspend fun applyMinimumToCurrentCycle(minimum: Long) {
         val cycle = cycleFor(LocalDate.now())
+        val reserved = savingsDao.findReserved(cycle.id) ?: return
         if (minimum <= 0L) {
-            savingsDao.findReserved(cycle.id)?.let { savingsDao.deleteById(it.id) }
+            savingsDao.deleteById(reserved.id)
             return
         }
-        ensureReservations()
-        val reserved = savingsDao.findReserved(cycle.id)
-        if (reserved != null && reserved.amount != minimum) {
+        if (reserved.amount != minimum) {
             savingsDao.updateAmount(reserved.id, minimum)
         }
     }

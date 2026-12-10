@@ -97,6 +97,17 @@ class FinanceViewModel @Inject constructor(
         viewModelScope.launch { repository.deleteExpense(id) }
     }
 
+    fun receivePayday() {
+        launchWrite {
+            val failure = repository.receivePayday()
+            if (failure == null) {
+                eventsChannel.send(FinanceEvent.Completed(Completion.Payday))
+            } else {
+                eventsChannel.send(FinanceEvent.Failed(failure))
+            }
+        }
+    }
+
     fun addExtraSavings(amount: Long) {
         launchWrite {
             val failure = repository.addExtraSavings(amount)

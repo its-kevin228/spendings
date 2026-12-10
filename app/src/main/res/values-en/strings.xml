@@ -85,6 +85,13 @@
     <string name="daily_average_hint">Current cycle</string>
     <string name="close_cd">Close</string>
     <string name="select_category">Choose a category.</string>
+    <string name="payday_action">Payday</string>
+    <string name="payday_credit_hint">The account receives %1$s. %2$s goes to savings. %3$s stays to spend.</string>
+    <string name="payday_waiting">Waiting for payday</string>
+    <string name="payday_received_line">Salary received for this cycle</string>
+    <string name="payday_done_snack">Salary received. The contribution is in savings.</string>
+    <string name="payday_already">This cycle\'s salary has already been received.</string>
+    <string name="saved_money">Money saved</string>
     <string name="payday_label">Payday</string>
     <string name="payday_decrease">Previous day</string>
     <string name="payday_increase">Next day</string>

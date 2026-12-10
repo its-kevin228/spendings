@@ -42,6 +42,7 @@ import com.spendings.ui.currentLocale
 import com.spendings.ui.components.IconBubble
 import com.spendings.ui.components.LeafMark
 import com.spendings.ui.components.MoneyText
+import com.spendings.ui.components.PrimaryButton
 import com.spendings.ui.components.ProgressTrack
 import com.spendings.ui.components.QuietCard
 import com.spendings.ui.components.ScreenHeader
@@ -58,6 +59,8 @@ fun DashboardScreen(
     onMenu: () -> Unit,
     onSalary: () -> Unit,
     onSavings: () -> Unit,
+    onPayday: () -> Unit,
+    saving: Boolean,
     modifier: Modifier = Modifier,
 ) {
     if (snapshot == null) {
@@ -92,6 +95,28 @@ fun DashboardScreen(
             cycle = cycle,
             onDetails = onDetails,
         )
+        if (!snapshot.paydayReceived) {
+            val salary = snapshot.settings.monthlySalary
+            val contribution = snapshot.settings.minimumSavings.coerceAtMost(salary)
+            Spacer(Modifier.height(12.dp))
+            Text(
+                text = stringResource(
+                    R.string.payday_credit_hint,
+                    formatFcfa(salary),
+                    formatFcfa(contribution),
+                    formatFcfa(salary - contribution),
+                ),
+                color = SpendingsColors.TextSecondary,
+                fontFamily = Manrope,
+                fontSize = 13.sp,
+            )
+            Spacer(Modifier.height(12.dp))
+            PrimaryButton(
+                text = stringResource(R.string.payday_action),
+                enabled = !saving,
+                onClick = onPayday,
+            )
+        }
         Spacer(Modifier.height(12.dp))
         BudgetCard(
             cycle = cycle,
@@ -101,7 +126,11 @@ fun DashboardScreen(
                 formatFcfa(snapshot.spent + snapshot.extraThisCycle),
                 formatFcfa(snapshot.budget),
             ),
-            fraction = usedFraction(snapshot.budget, snapshot.balance),
+            fraction = if (snapshot.paydayReceived) {
+                usedFraction(snapshot.budget, snapshot.balance)
+            } else {
+                0f
+            },
         )
         Spacer(Modifier.height(12.dp))
         SavingsCard(snapshot, onClick = onSavings)
@@ -224,15 +253,15 @@ private fun BudgetCard(
 
 @Composable
 private fun SavingsCard(snapshot: FinanceSnapshot, onClick: () -> Unit) {
-    val minimumFraction = if (snapshot.settings.minimumSavings <= 0L) {
-        1f
+    val goalFraction = if (snapshot.settings.savingsGoal <= 0L) {
+        0f
     } else {
-        (snapshot.cycleSavings.toFloat() / snapshot.settings.minimumSavings.toFloat()).coerceIn(0f, 1f)
+        (snapshot.totalSavings.toFloat() / snapshot.settings.savingsGoal.toFloat()).coerceIn(0f, 1f)
     }
     QuietCard(onClick = onClick) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                text = stringResource(R.string.my_savings),
+                text = stringResource(R.string.saved_money),
                 modifier = Modifier.weight(1f),
                 color = SpendingsColors.TextPrimary,
                 fontFamily = Manrope,
@@ -247,32 +276,20 @@ private fun SavingsCard(snapshot: FinanceSnapshot, onClick: () -> Unit) {
             )
         }
         Spacer(Modifier.height(10.dp))
-        MoneyText(text = formatFcfa(snapshot.cycleSavings), size = 26.sp)
+        MoneyText(text = formatFcfa(snapshot.totalSavings), size = 26.sp, color = SpendingsColors.Emerald)
         Spacer(Modifier.height(6.dp))
         Text(
-            text = if (snapshot.minimumReached) {
-                stringResource(R.string.minimum_reached)
+            text = if (snapshot.paydayReceived) {
+                stringResource(R.string.payday_received_line)
             } else {
-                stringResource(
-                    R.string.minimum_remaining,
-                    formatFcfa(snapshot.settings.minimumSavings - snapshot.cycleSavings),
-                )
+                stringResource(R.string.payday_waiting)
             },
-            color = if (snapshot.minimumReached) SpendingsColors.Emerald else SpendingsColors.TextSecondary,
+            color = SpendingsColors.TextSecondary,
             fontFamily = Manrope,
             fontSize = 13.sp,
         )
-        if (snapshot.totalSavings != snapshot.cycleSavings) {
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = stringResource(R.string.total_saved_line, formatFcfa(snapshot.totalSavings)),
-                color = SpendingsColors.TextSecondary,
-                fontFamily = Manrope,
-                fontSize = 12.sp,
-            )
-        }
         Spacer(Modifier.height(14.dp))
-        ProgressTrack(minimumFraction)
+        ProgressTrack(goalFraction)
     }
 }
 

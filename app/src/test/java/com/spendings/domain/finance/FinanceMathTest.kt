@@ -17,6 +17,15 @@ class FinanceMathTest {
     private val cycle = SalaryCycle.containing(today)
 
     @Test
+    fun balanceStaysAtZeroUntilPaydayIsReceived() {
+        val snapshot = snapshot(expenses = emptyList(), savings = emptyList())
+        assertEquals(false, snapshot.paydayReceived)
+        assertEquals(0L, snapshot.budget)
+        assertEquals(0L, snapshot.balance)
+        assertEquals(BudgetStatus.Healthy, snapshot.status)
+    }
+
+    @Test
     fun openingBalanceIsSalaryMinusReservedSavings() {
         val snapshot = snapshot(expenses = emptyList(), savings = listOf(reserved(60_000)))
         assertEquals(90_000L, snapshot.budget)
@@ -47,6 +56,7 @@ class FinanceMathTest {
         )
         assertEquals(90_000L, snapshot.budget)
         assertEquals(80_000L, snapshot.balance)
+        assertEquals(true, snapshot.paydayReceived)
         assertEquals(60_000L, snapshot.reserved)
         assertEquals(70_000L, snapshot.totalSavings)
         assertEquals(10_000L, snapshot.extraThisCycle)

@@ -174,9 +174,13 @@ private fun UnlockedSpendings(viewModel: FinanceViewModel = hiltViewModel()) {
                         Completion.Settings -> R.string.settings_saved
                         Completion.Savings -> R.string.savings_added
                         Completion.SavingsUpdated -> R.string.amounts_updated
+                        Completion.Payday -> R.string.payday_done_snack
                     }
                     snackbarHostState.showSnackbar(context.getString(message))
-                    if (event.kind != Completion.Savings && event.kind != Completion.SavingsUpdated) {
+                    val staysOpen = event.kind == Completion.Savings ||
+                        event.kind == Completion.SavingsUpdated ||
+                        event.kind == Completion.Payday
+                    if (!staysOpen) {
                         navController.popBackStack()
                     }
                 }
@@ -282,6 +286,8 @@ private fun UnlockedSpendings(viewModel: FinanceViewModel = hiltViewModel()) {
                                 }
                             },
                             onMenu = { navController.navigate(Routes.Settings) },
+                            onPayday = viewModel::receivePayday,
+                            saving = saving,
                         )
                     }
                     composable(Routes.Spending) {
@@ -302,6 +308,7 @@ private fun UnlockedSpendings(viewModel: FinanceViewModel = hiltViewModel()) {
                             onAdd = viewModel::addExtraSavings,
                             onDeleteExtra = viewModel::deleteExtraSavings,
                             onSaveAmounts = viewModel::updateCycleAmounts,
+                            onPayday = viewModel::receivePayday,
                             saving = saving,
                         )
                     }

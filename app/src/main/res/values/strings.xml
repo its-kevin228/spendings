@@ -85,6 +85,13 @@
     <string name="daily_average_hint">Sur le cycle en cours</string>
     <string name="close_cd">Fermer</string>
     <string name="select_category">Choisissez une catégorie.</string>
+    <string name="payday_action">Jour de paie</string>
+    <string name="payday_credit_hint">Le compte reçoit %1$s. %2$s partent en épargne. Il reste %3$s à dépenser.</string>
+    <string name="payday_waiting">En attente du jour de paie</string>
+    <string name="payday_received_line">Salaire reçu pour ce cycle</string>
+    <string name="payday_done_snack">Salaire reçu. La cotisation est dans l\'épargne.</string>
+    <string name="payday_already">Le salaire de ce cycle est déjà reçu.</string>
+    <string name="saved_money">Argent épargné</string>
     <string name="payday_label">Jour de paie</string>
     <string name="payday_decrease">Jour précédent</string>
     <string name="payday_increase">Jour suivant</string>

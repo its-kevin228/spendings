@@ -53,4 +53,5 @@ fun FinanceFailure.messageRes(): Int = when (this) {
     FinanceFailure.SavingsExceedSalary -> R.string.savings_exceed_salary
     FinanceFailure.GoalNotPositive -> R.string.goal_not_positive
     FinanceFailure.InvalidPayday -> R.string.invalid_payday
+    FinanceFailure.PaydayAlreadyReceived -> R.string.payday_already
 }

@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
@@ -46,6 +47,18 @@ class PreferencesRepository @Inject constructor(
         }
     }
 
+    suspend fun isOpeningSeeded(): Boolean = store.data.first()[KEY_OPENING] == true
+
+    suspend fun setOpeningSeeded() {
+        store.edit { prefs -> prefs[KEY_OPENING] = true }
+    }
+
+    suspend fun isPaydayManual(): Boolean = store.data.first()[KEY_MANUAL_PAYDAY] == true
+
+    suspend fun setPaydayManual() {
+        store.edit { prefs -> prefs[KEY_MANUAL_PAYDAY] = true }
+    }
+
     suspend fun setTrackingSinceIfMissing(date: LocalDate) {
         store.edit { prefs ->
             if (prefs[KEY_TRACKING] == null) {
@@ -72,5 +85,7 @@ class PreferencesRepository @Inject constructor(
         val KEY_PAYDAY = intPreferencesKey("payday")
         val KEY_LANGUAGE = stringPreferencesKey("language")
         val KEY_TRACKING = longPreferencesKey("tracking_since")
+        val KEY_OPENING = booleanPreferencesKey("opening_savings_seeded")
+        val KEY_MANUAL_PAYDAY = booleanPreferencesKey("manual_payday")
     }
 }

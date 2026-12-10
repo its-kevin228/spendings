@@ -77,6 +77,7 @@ sealed interface FinanceFailure {
     data object SavingsExceedSalary : FinanceFailure
     data object GoalNotPositive : FinanceFailure
     data object InvalidPayday : FinanceFailure
+    data object PaydayAlreadyReceived : FinanceFailure
 }
 
 enum class Completion {
@@ -85,4 +86,5 @@ enum class Completion {
     Settings,
     Savings,
     SavingsUpdated,
+    Payday,
 }

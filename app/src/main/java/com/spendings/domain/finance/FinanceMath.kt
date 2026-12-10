@@ -60,13 +60,25 @@ data class FinanceSnapshot(
         .filter { it.cycleId == currentCycle.id && it.kind == SavingsKind.RESERVED }
         .sumOf { it.amount }
 
+    val paydayReceived: Boolean = savings.any {
+        it.cycleId == currentCycle.id && it.kind == SavingsKind.RESERVED
+    }
+
     val extraThisCycle: Long = savings
         .filter { it.cycleId == currentCycle.id && it.kind == SavingsKind.EXTRA }
         .sumOf { it.amount }
 
-    val budget: Long = spendingBudget(settings.monthlySalary, reserved)
+    val budget: Long = if (paydayReceived) {
+        spendingBudget(settings.monthlySalary, reserved)
+    } else {
+        0L
+    }
 
-    val balance: Long = remaining(settings.monthlySalary, reserved, spent, extraThisCycle)
+    val balance: Long = if (paydayReceived) {
+        remaining(settings.monthlySalary, reserved, spent, extraThisCycle)
+    } else {
+        0L
+    }
 
     val cycleSavings: Long = reserved + extraThisCycle
 
@@ -75,7 +87,7 @@ data class FinanceSnapshot(
     val minimumReached: Boolean =
         settings.minimumSavings <= 0L || cycleSavings >= settings.minimumSavings
 
-    val status: BudgetStatus = budgetStatus(budget, balance)
+    val status: BudgetStatus = if (paydayReceived) budgetStatus(budget, balance) else BudgetStatus.Healthy
 
     val totalExpenses: Long = expenses.sumOf { it.amount }
 
